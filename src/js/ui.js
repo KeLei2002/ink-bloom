@@ -153,6 +153,27 @@ window.MR = window.MR || {};
     return ctx.measureText(s).width;
   }
   const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  // A clickable area without a drawn button: says whether the pointer is on it and whether it was clicked.
+  function hot(id, x, y, w, h) {
+    nextRects.push({ id, x, y, w, h });
+    return { hover: hoverId === id, down: pressedId === id && hoverId === id, clicked: clickedId === id };
+  }
+  // A bead of ink jade with an amount beside it. (x, y) is the middle of the bead; returns the width drawn.
+  //   o.size  font size    o.color  number colour    o.align 'right' puts the right end of the number at x
+  function jade(ctx, x, y, amount, o) {
+    o = o || {};
+    const size = o.size || 16, r = size * 0.42, s = String(amount);
+    ctx.font = '700 ' + size + 'px ' + MR.FONT_TEXT;
+    const tw = ctx.measureText(s).width, total = r * 2 + 6 + tw;
+    if (o.align === 'right') x -= total - r; else if (o.align === 'center') x -= total / 2 - r;
+    ctx.save();
+    ctx.fillStyle = '#2f8a6c'; ctx.strokeStyle = '#123c2f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9f0dc'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.34, 0, 6.3); ctx.fill();
+    ctx.restore();
+    text(ctx, s, x + r + 6, y + 1, size, { align: 'left', weight: 700, color: o.color || INK, halo: o.halo, haloW: o.haloW });
+    return total;
+  }
 
   // A control prompt that floats next to the thing it is about.
   //   icon: 'wasd' | 'left' | 'right' | null. (x, y) is the point it points at, in screen pixels.
@@ -198,13 +219,13 @@ window.MR = window.MR || {};
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, 74);
     ctx.fillStyle = GOLD; ctx.fillRect(0, 73, W, 1.5);
     text(ctx, levelLabel(G), 48, 27, MR.lang === 'zh' ? 30 : 24, { align: 'left', brush: true, color: PAPER });
-    text(ctx, t('time') + ' ' + mmss(G.time) + '  ·  ' + t('levelOf', { n: G.levelIndex + 1, total: MR.LEVELS.length }) + (G.diffIndex ? '  ·  ' + t(G.diff.name) : ''), 49, 56, 14, { align: 'left', color: 'rgba(241,232,210,0.7)' });
+    text(ctx, t(G.vol.name) + '  ·  ' + (G.levelIndex + 1) + ' / ' + G.levels.length + '  ·  ' + mmss(G.time) + (G.diffIndex ? '  ·  ' + t(G.diff.name) : ''), 49, 56, 14, { align: 'left', color: 'rgba(241,232,210,0.7)' });
 
     // goal and progress: always on screen
     const I = G.incense, bx = 340, bw = 410, by = I ? 23 : 34, bh = I ? 18 : 24, tx = bx + bw + 16;
     if (L.boss) {
       // the King: one pip per part of its body, filled as each is inked black
-      const K = G.king, total = MR.KING.segments + 1, done = G.mode === 'clear' || G.mode === 'end' ? total : K ? MR.king.lost(K) : 0;
+      const K = G.king, total = G.kingTotal, done = G.mode === 'clear' || G.mode === 'end' ? total : K ? MR.king.lost(K) : 0;
       text(ctx, t('goalKing'), bx, 12, 13, { align: 'left', weight: 700, color: PAPER });
       for (let i = 0; i < total; i++) {
         const x = bx + i * (bw / total), w = bw / total - 6;
@@ -281,7 +302,8 @@ window.MR = window.MR || {};
     const gap = guide ? 18 : 44;
     let total = 0;
     for (const it of items) { it.lw = ctx.measureText(it.label).width; it.iw = it.key === 'move' ? 108 : 30; total += it.iw + 10 + it.lw + gap; }
-    let x = guide ? W - F.x - 68 - (total - gap) : (W - total + gap) / 2;
+    // with a hint on the left the legend sits to the right, clear of the dash meter and the purse
+    let x = guide ? W - F.x - 176 - (total - gap) : (W - total + gap) / 2;
     const y = 698;
     if (guide) {
       const left = F.x + 13;
@@ -303,6 +325,11 @@ window.MR = window.MR || {};
       ctx.globalAlpha = 1;
       x += it.iw + 10 + it.lw + gap;
     }
+    // the purse, bottom right: it jumps when ink jade comes in
+    const pop = 1 + (G.jadePop || 0) * 0.3;
+    ctx.save(); ctx.translate(W - F.x, y); ctx.scale(pop, pop);
+    jade(ctx, 0, 0, MR.meta.jade, { size: 16, color: '#bfe8d4', align: 'right' });
+    ctx.restore();
   }
 
   // ------------------------------------------------------------- screens
@@ -311,19 +338,33 @@ window.MR = window.MR || {};
     const mg = ctx.createRadialGradient(W / 2, 330, 60, W / 2, 330, 430);
     mg.addColorStop(0, 'rgba(244,237,220,0.96)'); mg.addColorStop(0.55, 'rgba(244,237,220,0.82)'); mg.addColorStop(1, 'rgba(244,237,220,0)');
     ctx.fillStyle = mg; ctx.fillRect(F.x, F.y, F.w, F.h);
-    const zh = MR.lang === 'zh';
-    text(ctx, t('title'), W / 2, zh ? 232 : 236, zh ? 170 : 120, { brush: true });
-    if (zh) text(ctx, 'Ink Bloom', W / 2, 330, 26, { color: '#5a4e44', weight: 500 });
-    text(ctx, t('tagline'), W / 2, 378, zh ? 22 : 19, { color: '#2e2722', weight: 600 });
-    if (button(ctx, 'start', W / 2 - 130, 420, 260, 84, t('start'), { kind: 'primary', brush: true, font: zh ? 50 : 44, pulse: true })) MR.game.startRun();
-    text(ctx, '▲ ' + t('startHint'), W / 2, 530, 17, { color: RED, weight: 700 });
+    const zh = MR.lang === 'zh', M = MR.meta, open = M.volOpen, halo = { color: '#3a322c', weight: 700, halo: 'rgba(244,237,220,0.8)', haloW: 4 };
+    text(ctx, t('title'), W / 2, zh ? 196 : 204, zh ? 150 : 108, { brush: true });
+    if (zh) text(ctx, 'Ink Bloom', W / 2, 282, 24, { color: '#5a4e44', weight: 500 });
+    text(ctx, t('tagline'), W / 2, 322, zh ? 21 : 18, { color: '#2e2722', weight: 600 });
+    // which volume to play: the arrows show once a second volume has been opened
+    const vy = 372;
+    text(ctx, t(G.vol.name) + ' · ' + t(G.vol.sub), W / 2, vy, zh ? 30 : 22, { brush: zh, weight: 700, color: RED, halo: 'rgba(244,237,220,0.8)', haloW: 4 }); // the brush font's Latin numerals are hard to read
+    if (open > 0) {
+      if (G.volIndex > 0 && button(ctx, 'volPrev', W / 2 - 212, vy - 19, 44, 38, '◀', { font: 16 })) MR.game.setVol(G.volIndex - 1);
+      if (G.volIndex < open && button(ctx, 'volNext', W / 2 + 168, vy - 19, 44, 38, '▶', { font: 16 })) MR.game.setVol(G.volIndex + 1);
+    }
+    if (button(ctx, 'start', W / 2 - 130, 402, 260, 78, t('start'), { kind: 'primary', brush: true, font: zh ? 48 : 42, pulse: true })) MR.game.startRun();
     const rec = MR.game.record();
-    if (rec) text(ctx, t('titleBest') + (rec.grade ? '  ' + t(rec.grade) : '') + (rec.time ? '  ·  ' + mmss(rec.time) : ''), W / 2, 578, 17, { color: '#3a322c', weight: 700, halo: 'rgba(244,237,220,0.8)', haloW: 4 });
+    if (rec) text(ctx, t('titleBest') + (rec.grade ? '  ' + t(rec.grade) : '') + (rec.time ? '  ·  ' + mmss(rec.time) : ''), W / 2, 506, 16, halo);
+    else text(ctx, '▲ ' + t('startHint'), W / 2, 506, 17, { color: RED, weight: 700 });
+    // the three rooms: the studio (train), the gallery (what has been restored), the seal book
+    const bw = 176, gap = 18, bx = W / 2 - (bw * 3 + gap * 2) / 2, by = 534, fresh = M.unseen();
+    if (button(ctx, 'studio', bx, by, bw, 50, t('studio'), { font: 20, pulse: M.canBuy() })) MR.game.openScreen('studio');
+    if (button(ctx, 'gallery', bx + bw + gap, by, bw, 50, t('gallery') + (fresh ? '  +' + fresh : ''), { font: 20, pulse: fresh > 0 })) MR.game.openScreen('gallery');
+    if (button(ctx, 'seals', bx + (bw + gap) * 2, by, bw, 50, t('seals') + '  ' + M.sealCount() + '/' + MR.SEALS.length, { font: 20 })) MR.game.openScreen('seals');
+    text(ctx, t('titleKeys'), W / 2, 612, 14, halo);
     text(ctx, t('credit'), W / 2, 652, 13, { color: '#5a4e44', halo: 'rgba(244,237,220,0.8)', haloW: 4 });
-    // top bar with the two setting buttons
+    // top bar with the purse and the two setting buttons
     ctx.fillStyle = 'rgba(22,26,30,0.98)'; ctx.fillRect(0, 0, W, 74);
     ctx.fillStyle = GOLD; ctx.fillRect(0, 73, W, 1.5);
     text(ctx, t('title'), 48, 37, zh ? 30 : 26, { align: 'left', brush: true, color: PAPER });
+    jade(ctx, 1008, 37, M.jade, { size: 18, color: '#bfe8d4', align: 'right' });
     if (button(ctx, 'sound', 1034, 20, 104, 34, t(MR.audio.isMuted() ? 'soundOff' : 'soundOn'), { kind: 'hud', font: 15 })) { MR.audio.init(); MR.audio.toggleMute(); }
     if (button(ctx, 'lang', 1148, 20, 84, 34, t('langSwitch'), { kind: 'hud', font: 15 })) MR.game.toggleLang();
   }
@@ -343,7 +384,7 @@ window.MR = window.MR || {};
     if (button(ctx, 'resume', x + 60, y + 104, w - 120, 60, t('resume'), { kind: 'primary', font: 22 })) MR.game.closeMenu();
     if (button(ctx, 'restart', x + 60, y + 180, w - 120, 52, t('restartLevel'), { font: 19 })) MR.game.restartLevel();
     if (button(ctx, 'difficulty', x + 60, y + 246, w - 120, 52, t('difficulty') + '：' + t(G.diff.name), { font: 19 })) MR.game.cycleDifficulty();
-    text(ctx, t('diffNote'), W / 2, y + 314, 14, { color: '#5a4e44' });
+    wrap(ctx, t('diffNote'), W / 2, y + 310, w - 56, 13, 17, '#5a4e44', 'center');
     if (button(ctx, 'totitle', x + 60, y + 340, w - 120, 52, t('toTitle'), { font: 19 })) MR.game.goTitle();
   }
 
@@ -363,11 +404,13 @@ window.MR = window.MR || {};
     ctx.drawImage(MR.img.king, bs.x, bs.y, bs.w, bs.h, x + 34, y + 26, 52, 52 * bs.h / bs.w);
     text(ctx, t('failTitle'), W / 2, y + 54, MR.lang === 'zh' ? 46 : 38, { brush: true, color: RED });
     const K = G.king;
-    text(ctx, G.level.boss ? t('failLineKing', { n: K ? MR.king.lost(K) : 0, total: MR.KING.segments + 1 }) : t('failLine', { pct: Math.floor(G.failProgress * 100), goal: Math.round(G.level.goal * 100) }), W / 2, y + 102, 19, { color: '#3a322c', weight: 600 });
+    text(ctx, G.level.boss ? t('failLineKing', { n: K ? MR.king.lost(K) : 0, total: G.kingTotal }) : t('failLine', { pct: Math.floor(G.failProgress * 100), goal: Math.round(G.level.goal * 100) }), W / 2, y + 102, 19, { color: '#3a322c', weight: 600 });
     text(ctx, t('failOnly'), W / 2, y + 132, 15, { color: '#5a4e44' });
     wrap(ctx, t(G.failTip), W / 2, y + 168, w - 90, 17, 24, RED);
     ctx.globalAlpha = 1;
     if (a < 1) return;
+    // the ink jade earned is kept: the studio may have something that makes the next try easier
+    if (button(ctx, 'studio', x + w - 150, y + 20, 126, 38, t('studio'), { font: 16, pulse: MR.meta.canBuy() })) MR.game.openScreen('studio');
     let by = y + 212;
     if (push) { text(ctx, t('failOffer'), W / 2, by + 8, 16, { color: '#3a322c', weight: 700 }); by += 32; }
     if (button(ctx, 'retry', W / 2 - 160, by, 320, 58, t('retry'), { kind: push ? 'plain' : 'primary', font: 22, pulse: !push })) MR.game.retry();
@@ -380,17 +423,33 @@ window.MR = window.MR || {};
   }
 
   function clearScreen(ctx, G) {
-    const k = G.clearT;
+    const k = G.clearT, art = t(G.level.art || G.level.name);
+    if (G.admire) { // the card is put away: nothing but the painting, its name, and a way back
+      const tw = text(ctx, '《' + art + '》', F.x + 28, F.y + F.h - 34, MR.lang === 'zh' ? 34 : 26, { align: 'left', brush: true, halo: 'rgba(244,236,214,0.92)', haloW: 9 });
+      text(ctx, t(G.vol.name) + ' · ' + t(G.vol.sub), F.x + 40 + tw, F.y + F.h - 30, 15, { align: 'left', weight: 700, color: '#3a322c', halo: 'rgba(244,236,214,0.92)', haloW: 5 });
+      if (button(ctx, 'admireBack', F.x + F.w - 176, F.y + F.h - 58, 156, 42, t('back'), { kind: 'hud', font: 17 })) MR.game.toggleAdmire();
+      return;
+    }
     if (k > 0.7) seal(ctx, F.x + F.w - 120, F.y + F.h - 110, 120, t('cleared'), Math.min(1, (k - 0.7) / 0.25));
     if (k < 1.2) return;
-    const a = Math.min(1, (k - 1.2) / 0.4), w = 600, h = 226, x = (W - w) / 2, y = 236 + (1 - a) * 20, I = G.incense, boss = G.level.boss;
+    const a = Math.min(1, (k - 1.2) / 0.4), w = 620, h = 288, x = (W - w) / 2, y = 206 + (1 - a) * 20, I = G.incense, boss = G.level.boss;
     ctx.globalAlpha = a;
     panel(ctx, x, y, w, h);
     text(ctx, boss ? t('kingCleared') : t('level', { n: MR.lang === 'zh' ? NUM[G.levelIndex] : G.levelIndex + 1 }) + ' · ' + t('cleared'), W / 2, y + 50, MR.lang === 'zh' ? 40 : 32, { brush: true });
     text(ctx, boss ? t('kingClearedSub') : t('clearedSub', { goal: Math.round(G.level.goal * 100) }), W / 2, y + 90, 17, { color: '#4a4038' });
     text(ctx, t('time') + ' ' + mmss(G.time) + (I && !G.diff.endless ? '   ·   ' + t('incenseLeft') + ' ' + mmss(Math.floor(Math.max(0, I.left))) : '') + '   ·   ' + t('endWorms') + ' ' + G.levelDrove + (t('unitWorm') ? ' ' + t('unitWorm') : ''), W / 2, y + 122, 18, { color: '#4a4038', weight: 600 });
+    // what this painting paid: ink jade, and the painting itself for the gallery
+    ctx.strokeStyle = 'rgba(176,138,74,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 50, y + 146); ctx.lineTo(x + w - 50, y + 146); ctx.stroke();
+    ctx.font = '700 17px ' + MR.FONT_TEXT;
+    const note = (G.newArt ? t('artNew', { name: art }) : t('artHave', { name: art })), nw = ctx.measureText(note).width;
+    ctx.font = '700 20px ' + MR.FONT_TEXT;
+    const jw = 23 + ctx.measureText('+' + G.levelJade).width, rx = W / 2 - (jw + 26 + nw) / 2;
+    jade(ctx, rx + 8, y + 174, '+' + G.levelJade, { size: 20, color: '#1f7a5c' });
+    text(ctx, note, rx + jw + 26, y + 175, 17, { align: 'left', weight: 700, color: G.newArt ? RED : '#4a4038' });
     ctx.globalAlpha = 1;
-    if (a >= 1 && button(ctx, 'next', W / 2 - 110, y + 150, 220, 56, t('next') + '  →', { kind: 'primary', font: 22, pulse: true })) MR.game.afterClear();
+    if (a < 1) return;
+    if (button(ctx, 'admire', W / 2 - 236, y + 208, 190, 56, t('admire'), { font: 20, pulse: G.newArt })) MR.game.toggleAdmire();
+    if (button(ctx, 'next', W / 2 - 26, y + 208, 262, 56, t('next') + '  →', { kind: 'primary', font: 22, pulse: !G.newArt })) MR.game.afterClear();
   }
 
   function brushIcon(ctx, kind, x, y) { // a small picture of what each technique does
@@ -418,6 +477,37 @@ window.MR = window.MR || {};
     } else if (kind === 'incense') { // the burner with a taller stick
       const bs = MR.KING_SPRITES.burner; ctx.globalAlpha = 1;
       ctx.drawImage(MR.img.king, bs.x, bs.y, bs.w, bs.h, -38, -66, 76, 76 * bs.h / bs.w);
+    } else if (kind === 'chain') { // three blots joined by a jagged line of ink
+      const pts = [[-52, 22], [-4, -30], [50, 16]];
+      ctx.globalAlpha = 1; ctx.strokeStyle = RED; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => {
+        if (!i) { ctx.moveTo(px, py); return; }
+        const [ox, oy] = pts[i - 1];
+        for (let k = 1; k <= 4; k++) { const f = k / 4, j = k < 4 ? (k % 2 ? 9 : -9) : 0; ctx.lineTo(ox + (px - ox) * f - (py - oy) / 50 * j, oy + (py - oy) * f + (px - ox) / 50 * j); }
+      });
+      ctx.stroke();
+      pts.forEach(([px, py], i) => st(i, px, py, 24 - i * 4, 0.95));
+    } else if (kind === 'rebound') { // a dash streak, and an arrow that comes round to dash again
+      for (let i = 0; i < 7; i++) st(i, -56 + i * 17, 22, 14 - Math.abs(i - 3) * 1.4, 0.92);
+      ctx.globalAlpha = 1; ctx.strokeStyle = RED; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, -8, 38, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(46, -6); ctx.lineTo(26, -14); ctx.lineTo(40, -30); ctx.fill();
+    } else if (kind === 'frenzy') { // strokes thrown in every direction
+      ctx.globalAlpha = 1; ctx.lineWidth = 9;
+      [[-0.5, 62], [0.25, 66], [1.0, 58], [2.2, 64], [3.3, 60], [4.3, 62]].forEach(([a, len], i) => {
+        const c = Math.cos(a), sn = Math.sin(a);
+        ctx.lineWidth = 10 - i; ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.moveTo(c * 10, sn * 10); ctx.quadraticCurveTo(c * len * 0.6 - sn * 14, sn * len * 0.6 + c * 14, c * len, sn * len); ctx.stroke();
+        st(i, c * len, sn * len, 8, 0.95);
+      });
+      st(0, 0, 0, 18, 1);
+    } else if (kind === 'heavy') { // one dense blot, and the mark of a heavy hit
+      st(1, -8, 4, 46, 1); st(2, -6, 6, 30, 1);
+      ctx.globalAlpha = 1; ctx.fillStyle = RED; ctx.translate(46, -34);
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 9 : 22; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.fill();
     }
     ctx.restore(); ctx.globalAlpha = 1;
   }
@@ -446,14 +536,17 @@ window.MR = window.MR || {};
     });
     // what the player already carries
     if (G.brushes.length) text(ctx, t('brushHave') + '：' + G.brushes.map((b) => t(MR.BRUSHES[b].name)).join('、'), W / 2, y + ch + 40, 17, { color: PAPER, weight: 600 });
+    // between paintings is the time to spend ink jade
+    if (!G.picked && button(ctx, 'studio', W - F.x - 150, 132, 150, 44, t('studio'), { kind: 'hud', font: 18, pulse: MR.meta.canBuy() })) MR.game.openScreen('studio');
   }
-  function wrap(ctx, s, x, y, maxW, size, lh, color) {
+  function wrap(ctx, s, x, y, maxW, size, lh, color, align) {
     ctx.font = '500 ' + size + 'px ' + MR.FONT_TEXT;
     const words = MR.lang === 'zh' ? [...s] : s.split(' '), sep = MR.lang === 'zh' ? '' : ' ';
     let line = '', lines = [];
     for (const w of words) { const test = line ? line + sep + w : w; if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test; }
     lines.push(line);
-    lines.forEach((l, i) => text(ctx, l, x, y + i * lh, size, { color: color || '#3a322c', weight: color ? 700 : 500 }));
+    lines.forEach((l, i) => text(ctx, l, x, y + i * lh, size, { color: color || '#3a322c', weight: color && !align ? 700 : 500, align }));
+    return lines.length;
   }
 
   // The ending: the four paintings hung side by side, the grade, the numbers worth beating.
@@ -463,8 +556,11 @@ window.MR = window.MR || {};
     panel(ctx, x, y, w, h);
     text(ctx, t('endTitle'), W / 2, y + 54, zh ? 54 : 42, { brush: true });
     text(ctx, t('endLine'), W / 2, y + 100, 18, { color: '#4a4038', weight: 600 });
-    const n = MR.LEVELS.length, tw = 216, th = 108, gap = 28, x0 = W / 2 - (n * tw + (n - 1) * gap) / 2, ty = y + 150;
-    MR.LEVELS.forEach((L, i) => {
+    // the volume's paintings, and last its treasure: given for the second grade or better, a blank mount until then
+    const T = G.vol.treasure, hung = G.levels.map((L, i) => ({ painting: L.painting, label: t(L.art || L.name) + '  ' + mmss(G.levelTimes[i] || 0), have: true }));
+    if (T) { const have = MR.meta.hasArt(T.painting); hung.push({ painting: T.painting, label: have ? t('treasure') + ' · ' + t(T.name) : t('treasureHint'), have, treasure: true }); }
+    const n = hung.length, tw = n > 4 ? 178 : 216, th = tw / 2, gap = n > 4 ? 22 : 28, x0 = W / 2 - (n * tw + (n - 1) * gap) / 2, ty = y + 150;
+    hung.forEach((L, i) => {
       const a = clamp01((k - 0.3 - i * 0.25) / 0.4), tx = x0 + i * (tw + gap), dy = (1 - a) * -30;
       if (a <= 0) return;
       ctx.save(); ctx.globalAlpha = a; ctx.translate(0, dy);
@@ -472,30 +568,51 @@ window.MR = window.MR || {};
       ctx.strokeStyle = '#5a4e44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tx + tw / 2 - 40, ty - 12); ctx.lineTo(tx + tw / 2, ty - 26); ctx.lineTo(tx + tw / 2 + 40, ty - 12); ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(tx - 6, ty - 8, tw + 16, th + 26);
       ctx.fillStyle = '#39424a'; ctx.fillRect(tx - 9, ty - 12, tw + 18, th + 24);
-      ctx.fillStyle = GOLD; ctx.fillRect(tx - 14, ty - 14, tw + 28, 5); ctx.fillRect(tx - 14, ty + th + 9, tw + 28, 6);
-      ctx.drawImage(MR.img[L.painting], tx, ty, tw, th);
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.strokeRect(tx, ty, tw, th);
+      const rod = n > 4 ? 10 : 14; // the rods must not touch when five hang in a row
+      ctx.fillStyle = GOLD; ctx.fillRect(tx - rod, ty - 14, tw + rod * 2, 5); ctx.fillRect(tx - rod, ty + th + 9, tw + rod * 2, 6);
+      if (L.have) ctx.drawImage(MR.img[L.painting], tx, ty, tw, th);
+      else { ctx.fillStyle = '#d9cfb6'; ctx.fillRect(tx, ty, tw, th); text(ctx, '？', tx + tw / 2, ty + th / 2 + 2, 44, { brush: true, color: 'rgba(27,23,20,0.35)' }); }
+      ctx.strokeStyle = L.treasure ? RED : INK; ctx.lineWidth = L.treasure ? 2.5 : 1.5; ctx.strokeRect(tx, ty, tw, th);
       ctx.restore();
       ctx.globalAlpha = a;
-      text(ctx, t(L.name) + '  ' + mmss(G.levelTimes[i] || 0), tx + tw / 2, ty + th + 34, 15, { color: '#4a4038', weight: 600 });
+      if (L.treasure && G.newTreasure) seal(ctx, tx + tw - 8, ty + 4, 34, t('newMark'), 1);
+      text(ctx, L.label, tx + tw / 2, ty + th + 34, n > 4 ? 14 : 15, { color: L.treasure ? RED : '#4a4038', weight: L.treasure ? 700 : 600 });
       ctx.globalAlpha = 1;
     });
-    const ry = y + 338, cols = [-390, -210, -30, 150];
-    const cell = (cx, label, value, red) => { text(ctx, label, W / 2 + cx, ry, 15, { color: red ? RED : '#5a4e44', weight: red ? 700 : 500 }); text(ctx, value, W / 2 + cx, ry + 36, 40, { brush: true, color: red ? RED : INK }); };
+    const ry = y + 322, cols = [-430, -280, -130, 20, 170];
+    const cell = (cx, label, value, red) => { text(ctx, label, W / 2 + cx, ry, 15, { color: red ? RED : '#5a4e44', weight: red ? 700 : 500 }); text(ctx, value, W / 2 + cx, ry + 36, 38, { brush: true, color: red ? RED : INK }); };
     cell(cols[0], t(G.retries > 0 ? 'endTimeAll' : 'endTime'), mmss(G.totalTime), true);
     cell(cols[1], t('endRetries'), String(G.retries) + (t('unitTimes') ? ' ' + t('unitTimes') : ''));
     cell(cols[2], t('endWorms'), G.drove + (t('unitWorm') ? ' ' + t('unitWorm') : ''));
-    cell(cols[3], G.newBest ? t('endNewBest') : t('endBest'), G.best ? mmss(G.best) : '-');
-    if (!G.best && G.maxDiff > 0) text(ctx, t('endBestNone'), W / 2 + cols[3], ry + 66, 13, { color: '#5a4e44' });
+    cell(cols[3], t('endStreak'), String(G.bestStreak));
+    cell(cols[4], G.newBest ? t('endNewBest') : t('endBest'), G.best ? mmss(G.best) : '-');
+    if (!G.best && G.maxDiff > 0) text(ctx, t('endBestNone'), W / 2 + cols[4], ry + 64, 13, { color: '#5a4e44' });
     // the grade, stamped
     const sk = clamp01((k - 1.5) / 0.3);
-    text(ctx, t('endGrade'), W / 2 + 390, ry - 16, 15, { color: '#5a4e44' });
-    if (sk > 0) seal(ctx, W / 2 + 390, ry + 46, 100, t(G.grade), sk);
-    text(ctx, t(G.grade + 'Note') + (G.maxDiff ? '  ' + t('endDiff', { name: t(MR.DIFFICULTY[G.maxDiff].name) }) : ''), W / 2, ry + 96, 15, { color: '#4a4038' });
-    if (button(ctx, 'replay', W / 2 - 230, y + 458, 260, 62, t('replay'), { kind: 'primary', font: 24, pulse: true })) MR.game.startRun();
-    if (button(ctx, 'totitle', W / 2 + 50, y + 463, 180, 52, t('toTitle'), { font: 18 })) MR.game.goTitle();
+    text(ctx, t('endGrade'), W / 2 + 400, ry - 16, 15, { color: '#5a4e44' });
+    if (sk > 0) seal(ctx, W / 2 + 400, ry + 42, 92, t(G.grade), sk);
+    text(ctx, t(G.grade + 'Note') + (G.maxDiff ? '  ' + t('endDiff', { name: t(MR.DIFFICULTY[G.maxDiff].name) }) : ''), W / 2 - 60, ry + 90, 15, { color: '#4a4038' });
+    // what the volume paid, and what it opened
+    const next = G.opened >= 0 ? MR.VOLUMES[G.opened] : null, py = ry + 122;
+    const news = [next ? t('volOpened', { name: t(next.name) + ' · ' + t(next.sub) }) : '', G.newTreasure ? t('treasureGot', { name: t(T.name) }) : ''].filter(Boolean).join('　　');
+    ctx.font = '700 17px ' + MR.FONT_TEXT;
+    const gain = t('endJade', { n: G.runJade, g: G.gradeJade }), gw = 26 + ctx.measureText(gain).width, nw = news ? 34 + ctx.measureText(news).width : 0, px = W / 2 - (gw + nw) / 2;
+    jade(ctx, px + 8, py, gain, { size: 17, color: '#1f7a5c' });
+    if (news) text(ctx, news, px + gw + 34, py + 1, 17, { align: 'left', weight: 700, color: RED });
+    // onward: the next volume if this run opened one, else the same again; and the rooms to spend and look
+    const M = MR.meta, bs = [];
+    if (next) bs.push({ id: 'nextVol', w: 270, label: t('volNext', { name: t(next.name) }) + '  →', main: true, go: () => MR.game.startVol(G.opened) });
+    bs.push({ id: 'replay', w: next ? 150 : 250, label: t('replay'), main: !next, go: () => MR.game.startRun() });
+    bs.push({ id: 'studio', w: 130, label: t('studio'), pulse: M.canBuy(), go: () => MR.game.openScreen('studio') });
+    bs.push({ id: 'gallery', w: 130, label: t('gallery'), pulse: M.unseen() > 0, go: () => MR.game.openScreen('gallery') });
+    bs.push({ id: 'totitle', w: 130, label: t('toTitle'), go: () => MR.game.goTitle() });
+    let bx = W / 2 - (bs.reduce((s, b) => s + b.w, 0) + 16 * (bs.length - 1)) / 2;
+    for (const b of bs) {
+      if (button(ctx, b.id, bx, y + (b.main ? 472 : 476), b.w, b.main ? 58 : 50, b.label, { kind: b.main ? 'primary' : 'plain', font: b.main ? 22 : 18, pulse: b.main || b.pulse })) b.go();
+      bx += b.w + 16;
+    }
   }
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-  MR.ui = { beginFrame, endFrame, button, mouseIcon, roundRect, captured: () => capture, hovering: () => hoverId, prompt, hud, titleScreen, pauseScreen, clearScreen, failScreen, chooseScreen, endScreen, levelLabel, text, seal, panel, mmss, clock: () => clock, rects: () => rects };
+  MR.ui = { beginFrame, endFrame, button, mouseIcon, roundRect, captured: () => capture, hovering: () => hoverId, prompt, hud, titleScreen, pauseScreen, clearScreen, failScreen, chooseScreen, endScreen, levelLabel, text, seal, panel, mmss, hot, jade, wrap, dim, keycap, clock: () => clock, rects: () => rects };
 })();

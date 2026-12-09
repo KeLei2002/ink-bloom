@@ -9,6 +9,20 @@ MR.ASSETS = {
   paintingPlum: 'assets/img/painting-plum.jpg',
   paintingScroll: 'assets/img/painting-scroll.jpg',
   king: 'assets/img/sprites-king.png',
+  sprites2: 'assets/img/sprites2.png',
+  // the second and third volumes
+  paintingGuqin: 'assets/img/painting-guqin.jpg',
+  paintingButterfly: 'assets/img/painting-butterfly.jpg',
+  paintingMirror: 'assets/img/painting-mirror.jpg',
+  paintingBanquet: 'assets/img/painting-banquet.jpg',
+  paintingRepose: 'assets/img/painting-repose.jpg',
+  paintingBath: 'assets/img/painting-bath.jpg',
+  paintingMoon: 'assets/img/painting-moon.jpg',
+  paintingApsara: 'assets/img/painting-apsara.jpg',
+  // the treasures of the gallery, one per volume
+  paintingLotusgirl: 'assets/img/painting-lotusgirl.jpg',
+  paintingFlowers: 'assets/img/painting-flowers.jpg',
+  paintingDance: 'assets/img/painting-dance.jpg',
 };
 
 // Rectangles inside sprites.png, printed by tools/prep_assets.py. Every sprite faces up.
@@ -17,6 +31,13 @@ MR.SPRITES = {
   silverfish: { x: 102, y: 6, w: 60, h: 190 },
   grub: { x: 168, y: 6, w: 146, h: 240 },
   moth: { x: 320, y: 6, w: 187, h: 150 },
+};
+// Rectangles inside sprites2.png: the bookworms of the later volumes.
+MR.SPRITES2 = {
+  spider: { x: 6, y: 6, w: 164, h: 190 },
+  darter: { x: 176, y: 6, w: 71, h: 190 },
+  brood: { x: 253, y: 6, w: 142, h: 240 },
+  cocoon: { x: 401, y: 6, w: 130, h: 210 },
 };
 
 // Rectangles inside sprites-king.png: the Bookworm King's parts and the incense burner.
@@ -44,7 +65,7 @@ MR.loadAssets = function () {
   ]);
   return Promise.all([Promise.all(images), fonts]).then(() => {
     // All-black copies of the sprite sheets: drawn over a bookworm to show how inked it is.
-    for (const [from, to] of [['sprites', 'spritesInk'], ['king', 'kingInk']]) {
+    for (const [from, to] of [['sprites', 'spritesInk'], ['sprites2', 'sprites2Ink'], ['king', 'kingInk']]) {
       const s = MR.img[from], c = document.createElement('canvas');
       c.width = s.width; c.height = s.height;
       const x = c.getContext('2d');

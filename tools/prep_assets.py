@@ -7,16 +7,28 @@
   can be pasted into src/js/assets.js (MR.SPRITES for sprites.png, MR.KING_SPRITES for sprites-king.png).
 
 Run from the project root:  python3 tools/prep_assets.py
+To redo only some files, name them (any part of the output file name):
+    python3 tools/prep_assets.py sprites2 painting-moon
+With uv:  uv run --with pillow --with numpy --with scipy python tools/prep_assets.py sprites2
 """
+import sys
+
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
 RAW, OUT = "art/raw/", "src/assets/img/"
 FIELD = (1184, 592)
+ONLY = sys.argv[1:]
+
+
+def wanted(out):
+    return not ONLY or any(part in out for part in ONLY)
 
 
 def crop_2to1(name, out, q=86, size=FIELD):
+    if not wanted(out):
+        return
     im = Image.open(RAW + name).convert("RGB")
     w, h = im.size
     th = w // 2
@@ -27,6 +39,8 @@ def crop_2to1(name, out, q=86, size=FIELD):
 
 
 def cut_sprites(name, out, cells, pad=6):
+    if not wanted(out):
+        return
     im = np.asarray(Image.open(RAW + name).convert("RGB")).astype(np.float32)
     lo = im.min(axis=2)
     # background = near-white pixels connected to the image border
@@ -83,12 +97,25 @@ crop_2to1("painting-mountain-v1.jpg", "painting-mountain.jpg")
 crop_2to1("painting-plum-v1.jpg", "painting-plum.jpg")
 crop_2to1("painting-scroll-v1.jpg", "painting-scroll.jpg")
 crop_2to1("paper-v1.jpg", "paper.jpg", q=82)
+# the second and third volumes, and the three treasures of the gallery.
+# To use a picture of your own, put it in art/raw/ under the same name and run this script again,
+# or simply replace the 1184 x 592 file in src/assets/img/.
+for name in ["guqin", "butterfly", "mirror", "banquet", "repose", "bath", "moon", "apsara",
+             "lotusgirl", "flowers", "dance"]:
+    crop_2to1("painting-" + name + "-v1.jpg", "painting-" + name + ".jpg")
 # (key, quadrant (col, row), height in the sheet in pixels: about twice the on-screen size)
 cut_sprites("sprites-v1.jpg", "sprites.png", [
     ("drop", (0, 0), 132),
     ("silverfish", (1, 0), 190),
     ("grub", (0, 1), 240),
     ("moth", (1, 1), 150),
+])
+# the bookworms of the later volumes (MR.SPRITES2 in assets.js)
+cut_sprites("sprites2-v1.jpg", "sprites2.png", [
+    ("spider", (0, 0), 190),
+    ("darter", (1, 0), 190),
+    ("brood", (0, 1), 240),
+    ("cocoon", (1, 1), 210),
 ])
 # the Bookworm King (head, one body segment, the tail) and the incense burner
 cut_sprites("sprites-king-v1.jpg", "sprites-king.png", [

@@ -48,6 +48,18 @@ for (const [kind, table] of Object.entries(audio)) for (const [key, p] of Object
   else if (!exists(p)) problems.push('config.js: AUDIO_FILES.' + kind + '.' + key + ' "' + p + '" does not exist in src/');
 }
 for (const level of sandbox.MR.LEVELS) if (!sandbox.MR.ASSETS[level.painting]) problems.push('config.js: level "' + level.id + '" names a painting that assets.js does not list');
+for (const v of sandbox.MR.VOLUMES || []) if (v.treasure && !sandbox.MR.ASSETS[v.treasure.painting]) problems.push('config.js: the treasure of volume "' + v.id + '" names a painting that assets.js does not list');
+// every string key the tables name has to exist
+const named = [];
+for (const v of sandbox.MR.VOLUMES || []) {
+  named.push(v.name, v.sub); if (v.treasure) named.push(v.treasure.name);
+  for (const L of v.levels) named.push(L.name, L.art, L.intro, L.intro2, ...L.worms.specials.map((s) => s.hint), L.worms.packs && L.worms.packs.hint);
+}
+for (const u of sandbox.MR.UPGRADES || []) named.push('up_' + u.id, 'up_' + u.id + 'Desc');
+for (const id of Object.keys(sandbox.MR.SKILLS || {})) named.push('skill_' + id, 'skill_' + id + 'Desc', 'glyph_' + id);
+for (const s of sandbox.MR.SEALS || []) named.push('seal_' + s.id, 'seal_' + s.id + 'Desc');
+for (const b of Object.values(sandbox.MR.BRUSHES)) named.push(b.name, b.desc);
+for (const k of named) if (k && !(k in sandbox.MR.STR.zh)) problems.push('config.js names the string "' + k + '", which i18n.js does not have');
 
 const { zh, en } = sandbox.MR.STR;
 for (const k of Object.keys(zh)) if (!(k in en)) problems.push('i18n.js: "' + k + '" has no English string');

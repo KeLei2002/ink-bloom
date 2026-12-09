@@ -1,4 +1,5 @@
-// The whole control scheme: WASD to move, mouse to aim, left button held to spray, right button to dash.
+// The whole control scheme: WASD to move, mouse to aim, left button held to spray, right button to dash,
+// Q / E / R for the three skills, Space for Heaven Splash, Escape for the menu.
 // Everything else in the game is an on-screen button (see ui.js).
 window.MR = window.MR || {};
 
@@ -7,7 +8,9 @@ window.MR = window.MR || {};
     KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right',
     ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
   };
-  const held = new Set();
+  // The skill keys (MR.SKILLS in config.js) and Escape: only the moment they go down matters.
+  const TAPS = new Set(['KeyQ', 'KeyE', 'KeyR', 'Space', 'Escape']);
+  const held = new Set(), tapped = new Set();
   const mouse = { x: MR.W / 2, y: MR.H / 2, left: false, moved: false, inside: false };
   let leftPressed = false, leftReleased = false, rightPressed = false, focusAt = -1e9;
   let canvas = null;
@@ -27,6 +30,7 @@ window.MR = window.MR || {};
       canvas = cv;
       window.addEventListener('keydown', (e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (TAPS.has(e.code)) { e.preventDefault(); if (!e.repeat) tapped.add(e.code); return; }
         const a = KEYS[e.code];
         if (!a) return;
         e.preventDefault();
@@ -61,9 +65,13 @@ window.MR = window.MR || {};
     leftPressed: () => leftPressed,
     leftReleased: () => leftReleased,
     rightPressed: () => rightPressed,
-    endFrame() { leftPressed = leftReleased = rightPressed = false; mouse.moved = false; },
+    // true on the frame a skill key (or Escape) went down; e.g. tapped('KeyQ')
+    tapped: (code) => tapped.has(code),
+    endFrame() { leftPressed = leftReleased = rightPressed = false; mouse.moved = false; tapped.clear(); },
     justFocused: () => performance.now() - focusAt < 250,
     // for automated tests
     sim(action, isDown) { if (isDown) held.add(action); else held.delete(action); },
+    simTap(code) { tapped.add(code); },
+    simMouse(x, y, left, right) { mouse.x = x; mouse.y = y; mouse.left = !!left; if (right) rightPressed = true; },
   };
 })();

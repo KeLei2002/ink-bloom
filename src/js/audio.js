@@ -208,9 +208,58 @@ window.MR = window.MR || {};
       tone(t, 'sawtooth', 200, 36, 0.3, 0.02, 1.6); noise(t, 'lowpass', 2000, 150, 0.8, 0.45, 0.01, 1.5);
       for (let i = 0; i < 6; i++) drum(t + i * 0.2, 1 - i * 0.12, 90 - i * 8);
     },
+    // --- skills, streaks and what the later bookworms do
+    // the Ink Dragon: a rising roar with a rush of air behind it
+    dragon: () => {
+      const t = ac.currentTime;
+      tone(t, 'sawtooth', 70, 210, 0.26, 0.05, 0.55); tone(t, 'sawtooth', 105, 300, 0.14, 0.05, 0.5);
+      swish(t, 1.5, true); noise(t + 0.05, 'bandpass', 400, 1800, 0.9, 0.4, 0.05, 0.6);
+      drum(t, 1, 70); pluck(t + 0.1, SCALE[3], 0.6, 0.8);
+    },
+    thunderCast: () => { const t = ac.currentTime; noise(t, 'bandpass', 3000, 6000, 2, 0.14, 0.2, 0.14); tone(t, 'sine', 300, 1200, 0.08, 0.3, 0.05); },
+    thunder: () => {
+      const t = ac.currentTime;
+      noise(t, 'highpass', 3000, 1200, 0.7, 0.5, 0.001, 0.12); noise(t, 'lowpass', 2400, 90, 0.8, 0.8, 0.002, 0.9);
+      tone(t, 'sine', 120, 38, 0.6, 0.002, 0.7); drum(t, 1.3, 58); drum(t + 0.14, 0.7, 50);
+    },
+    rain: () => {
+      const t = ac.currentTime;
+      noise(t, 'highpass', 2500, 5200, 0.6, 0.16, 0.5, 1.6);
+      [12, 10, 9, 7, 5].forEach((n, i) => pluck(t + i * 0.1, SCALE[n], 0.4, 0.9));
+    },
+    // Heaven Splash: the air is drawn in, then everything lets go at once
+    storm: () => {
+      const t = ac.currentTime;
+      noise(t, 'bandpass', 300, 3600, 1, 0.3, 0.16, 0.05);
+      drum(t + 0.16, 1.5, 48); drum(t + 0.2, 1.2, 70);
+      noise(t + 0.16, 'lowpass', 3200, 120, 0.7, 0.9, 0.004, 1.1);
+      tone(t + 0.16, 'sawtooth', 110, 36, 0.3, 0.005, 0.9);
+      bell(t + 0.2, 1, SCALE[5], 3); bell(t + 0.22, 0.7, SCALE[8], 2.4); bell(t + 0.24, 0.5, SCALE[12], 2);
+      [5, 8, 10, 12, 15].forEach((n, i) => pluck(t + 0.3 + i * 0.05, SCALE[n], 0.5, 1.2));
+    },
+    // the momentum gauge is full
+    ready: () => { const t = ac.currentTime; bell(t, 0.6, SCALE[10], 1.2); bell(t + 0.12, 0.7, SCALE[12], 1.4); bell(t + 0.24, 0.8, SCALE[15], 1.8); },
+    streak: (o) => {
+      const t = ac.currentTime, up = o.n >= 20 ? 3 : o.n >= 10 ? 2 : 0;
+      drum(t, 1, 80);
+      [8, 10, 12].forEach((n, i) => pluck(t + 0.04 + i * 0.07, SCALE[n + up], 0.7, 0.9));
+      bell(t + 0.25, 0.5, SCALE[12 + up], 1.5);
+    },
+    crit: () => { const t = ac.currentTime; tok(t, 0.9, 760); tone(t, 'sine', 1500, 2400, 0.08, 0.002, 0.08); },
+    spit: () => { const t = ac.currentTime; noise(t, 'bandpass', 1400, 500, 3, 0.3, 0.004, 0.12); tone(t, 'sine', 520, 260, 0.12, 0.004, 0.12); },
+    splat: () => { const t = ac.currentTime; noise(t, 'lowpass', 1800, 300, 0.8, 0.4, 0.001, 0.16); tone(t, 'sine', 240, 110, 0.2, 0.002, 0.14); },
+    hatch: () => { const t = ac.currentTime; noise(t, 'highpass', 3500, 5200, 1, 0.16, 0.001, 0.05); tok(t + 0.04, 0.6, 330); tok(t + 0.12, 0.5, 290); },
+    // the studio: a coin of jade on the table
+    buy: () => { const t = ac.currentTime; tok(t, 0.6, 900); bell(t + 0.03, 0.6, SCALE[12], 1.0); bell(t + 0.11, 0.6, SCALE[15], 1.3); },
+    // a volume opened, a treasure for the gallery
+    unlock: () => {
+      const t = ac.currentTime + 0.5;
+      [5, 8, 10, 12, 13, 15].forEach((n, i) => pluck(t + i * 0.1, SCALE[n], 0.6, 1.6));
+      bell(t + 0.6, 0.9, SCALE[10], 3); bell(t + 0.62, 0.6, SCALE[15], 2.6);
+    },
   };
   // sounds that would otherwise fire many times a frame, with their minimum spacing in seconds
-  const LIMIT = { blot: 0.07, hit: 0.05, chomp: 0.16, step: 0.2, hover: 0.05, bloom: 0.09, clang: 0.14 };
+  const LIMIT = { blot: 0.07, hit: 0.05, chomp: 0.16, step: 0.2, hover: 0.05, bloom: 0.09, clang: 0.14, spit: 0.08, splat: 0.08, hatch: 0.2, crit: 0.09, pop: 0.05, crack: 0.06 };
 
   // --- continuous spray hiss, faded in and out by setSpray() -------------------
   function startSprayLoop() {

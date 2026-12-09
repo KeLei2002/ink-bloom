@@ -1,7 +1,8 @@
 // Re-creates the two small web fonts in src/assets/fonts/ from the full fonts in art/fonts/,
 // keeping only the glyphs the string table (src/js/i18n.js) uses.
-// Only needed after changing on-screen text. Needs Python 3 with:  pip install -r tools/requirements.txt
-//   node tools/fonts.mjs
+// Only needed after changing on-screen text. Needs Python 3 with fontTools and brotli:
+//   uv run --python 3.12 --with fonttools --with brotli node tools/fonts.mjs
+// (or, with those two installed for the system python3:  node tools/fonts.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -17,7 +18,7 @@ const chars = new Set();
 for (let c = 0x20; c < 0x7f; c++) chars.add(String.fromCharCode(c));
 for (const table of Object.values(sandbox.MR.STR)) for (const s of Object.values(table)) for (const ch of s) chars.add(ch);
 // characters the code draws that are not in the string table: level numerals and a few symbols
-[...'·!?:,。：、→▲▼%/一二三四五六七八九十'].forEach((c) => chars.add(c));
+[...'·!?:,。：、→←▲▼◀▶×？《》印%/+-一二三四五六七八九十'].forEach((c) => chars.add(c));
 const charset = path.join(root, 'art/fonts/charset.txt');
 fs.writeFileSync(charset, [...chars].join(''));
 
